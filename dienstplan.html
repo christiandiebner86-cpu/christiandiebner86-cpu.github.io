@@ -1032,10 +1032,19 @@ button.danger{
       <label for="printWishUser">Einzelnen abgegebenen Plan auswählen</label>
       <select id="printWishUser"><option value="">Mitarbeiter auswählen</option></select>
     </div>
-    <button type="button" class="primary" onclick="printSelectedWishPlan()">🖨️ Einzelplan drucken</button>
-    <button type="button" class="secondary" onclick="printSubmittedWishOverview()">🖨️ Gesamtübersicht drucken</button>
+    <button type="button" class="primary" onclick="printSelectedWishPlan()">🖨️ Einzelplan im Originalformat drucken</button>
+    <button type="button" class="secondary" onclick="printSubmittedWishPlansFull()">🖨️ Alle Originalpläne des Teams drucken</button>
+    <button type="button" class="secondary" onclick="printSubmittedWishOverview()">📊 Team-Monatsübersicht drucken</button>
   </div>
   <div class="small" style="margin-top:8px">Gedruckt werden nur abgegebene Dienstwunschpläne für den ausgewählten Monat und das ausgewählte Team.</div>
+</div>
+<div id="adminWishDetail" class="card hidden" style="margin-top:12px">
+  <div class="toolbar">
+    <div><h3 id="adminWishDetailTitle">Dienstwunsch – Einzelansicht</h3><div class="small">Originale Monatsansicht des ausgewählten Mitarbeiters · nur lesbar</div></div>
+    <button type="button" class="primary" onclick="printAdminWishDetail()">🖨️ Diesen Wunschplan drucken</button>
+    <button type="button" class="secondary" onclick="closeAdminWishDetail()">Schließen</button>
+  </div>
+  <div class="table-wrap"><table id="adminWishDetailTable"></table></div>
 </div>
 <div class="notice">Tagdienst = grün, Nachtdienst = orange. Rot umrandet = Überschneidung oder Nachtdienst → Tag-/Bürodienst oder Urlaub am Folgetag. Gelb umrandet = von Teamleitung geändert.</div>
 <div class="card" style="background:#f8fafc">
@@ -3284,7 +3293,10 @@ function tableFor(users,m,mode){
     const approvalLabel=approval.adminApproved ? "Teamweit freigegeben" : individuallyApproved ? "Individuell freigegeben" : "Wartet auf Admin-Freigabe";
     const submittedLabel=r.submittedAt ? "Abgegeben: "+new Date(r.submittedAt).toLocaleString("de-DE") : (r.submitted ? "Abgegeben" : (hasPlanEntries ? "Einträge vorhanden – Abgabe nicht bestätigt" : "Noch nicht abgegeben"));
     const statusLine=(mode==="admin"||mode==="adminApproved") ? `<div class="small">${esc(info.team)} · ${esc(submittedLabel)}</div><div class="small"><b>${esc(approvalLabel)}</b></div>` : `<div class="small">${esc(info.team)} ${mode==="adminApproved"?"· endgültig freigegeben":r.submitted?"· abgegeben":"· offen"}</div>`;
-    h+=`<tr><th>${esc(info.name)}${statusLine}</th>`;
+    const detailButton=(mode==="admin"||mode==="adminApproved")
+      ? `<div style="margin-top:6px"><button type="button" class="secondary" onclick="showAdminWishDetail('${esc(u)}')">👁️ Wunsch ansehen</button></div>`
+      : "";
+    h+=`<tr><th>${esc(info.name)}${statusLine}${detailButton}</th>`;
     for(let d=1;d<=count;d++){
       const disabled=mode==="adminApproved"||(mode==="adminPrepare"&&r.submitted)||((mode==="employee"||mode==="leaderSelf"||mode==="adminSelf")&&r.submitted);
       const actor=mode==="leader"?`change('${u}','${m}',${d},this.value,'leader','Teamleitung ${esc(info.team)}').then(()=>renderLead())`
@@ -3772,12 +3784,53 @@ function refreshDutyWishPrintOptions(){
   select.innerHTML='<option value="">Mitarbeiter auswählen</option>'+users.map(([key,info])=>`<option value="${esc(key)}">${esc(info.name||key)} · ${esc(info.team||"–")}</option>`).join("");
   if(users.some(([key])=>key===old))select.value=old;
 }
+function adminWishOriginalTable(userKey,month){
+  const info=window.USERS[userKey]||{};
+  return `<section class="compact-team-print single-employee-print">
+    <h2>${esc(info.name||userKey)} <span class="month-label">· Team: ${esc(info.team||"–")} · ${esc(month)}</span></h2>
+    <p class="print-note">Originale Monatsansicht des abgegebenen Dienstwunschplans</p>
+    ${tableFor([[userKey,info]],month,"adminApproved")}
+    <div style="font-size:8px;margin-top:8mm">Unterschrift Mitarbeiter: ____________________________ &nbsp;&nbsp; Prüfung: ____________________________</div>
+  </section>`;
+}
+function showAdminWishDetail(userKey){
+  if(session.role!=="admin")return;
+  const month=document.getElementById("adminMonth")?.value||nowMonth();
+  const info=window.USERS[userKey];
+  if(!info || !getRec(userKey,month).submitted){
+    alert("Für diesen Mitarbeiter liegt im ausgewählten Monat kein abgegebener Dienstwunschplan vor.");
+    return;
+  }
+  const card=document.getElementById("adminWishDetail");
+  document.getElementById("adminWishDetailTitle").textContent="Dienstwunsch – "+(info.name||userKey)+" · "+month;
+  document.getElementById("adminWishDetailTable").innerHTML=tableFor([[userKey,info]],month,"adminApproved");
+  card.classList.remove("hidden");
+  card.scrollIntoView({behavior:"smooth",block:"start"});
+}
+function closeAdminWishDetail(){
+  document.getElementById("adminWishDetail")?.classList.add("hidden");
+}
+function printAdminWishDetail(){
+  const key=document.getElementById("printWishUser")?.value;
+  if(!key){alert("Bitte zuerst einen abgegebenen Dienstwunschplan auswählen.");return;}
+  printSelectedWishPlan();
+}
 function printSelectedWishPlan(){
   const key=document.getElementById("printWishUser")?.value;
   if(!key){alert("Bitte zuerst einen abgegebenen Dienstwunschplan auswählen.");return;}
   const month=document.getElementById("adminMonth")?.value||nowMonth();
   if(!getRec(key,month).submitted){alert("Dieser Dienstwunschplan wurde noch nicht abgegeben.");return;}
-  dutyWishPrintDocument("Dienstwunschplan – "+(window.USERS[key]?.name||key)+" – "+month,dutyWishPrintTable(key,month),true);
+  dutyWishPrintDocument("Dienstwunschplan – "+(window.USERS[key]?.name||key)+" – "+month,adminWishOriginalTable(key,month),true);
+}
+function printSubmittedWishPlansFull(){
+  const month=document.getElementById("adminMonth")?.value||nowMonth();
+  const users=dutyWishSubmittedUsers();
+  if(!users.length){alert("Für diesen Monat und diese Team-Auswahl wurden noch keine Dienstwunschpläne abgegeben.");return;}
+  const body=users.map(([key,info],index)=>{
+    const section=adminWishOriginalTable(key,month);
+    return section.replace('class="compact-team-print single-employee-print"','class="compact-team-print single-employee-print '+(index<users.length-1?'print-next-page':'')+'"');
+  }).join("");
+  dutyWishPrintDocument("Originale Dienstwunschpläne – "+(document.getElementById("adminTeam")?.value||"Alle Teams")+" – "+month,body,true);
 }
 function printSubmittedWishOverview(){
   const month=document.getElementById("adminMonth")?.value||nowMonth();
