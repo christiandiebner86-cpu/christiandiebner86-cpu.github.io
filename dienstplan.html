@@ -3793,9 +3793,11 @@ function adminWishOriginalTable(userKey,month){
     <div style="font-size:8px;margin-top:8mm">Unterschrift Mitarbeiter: ____________________________ &nbsp;&nbsp; Prüfung: ____________________________</div>
   </section>`;
 }
+let adminWishDetailUserKey=null;
 function showAdminWishDetail(userKey){
   if(session.role!=="admin")return;
   const month=document.getElementById("adminMonth")?.value||nowMonth();
+  adminWishDetailUserKey=userKey;
   const info=window.USERS[userKey];
   if(!info || !getRec(userKey,month).submitted){
     alert("Für diesen Mitarbeiter liegt im ausgewählten Monat kein abgegebener Dienstwunschplan vor.");
@@ -3811,9 +3813,13 @@ function closeAdminWishDetail(){
   document.getElementById("adminWishDetail")?.classList.add("hidden");
 }
 function printAdminWishDetail(){
-  const key=document.getElementById("printWishUser")?.value;
-  if(!key){alert("Bitte zuerst einen abgegebenen Dienstwunschplan auswählen.");return;}
-  printSelectedWishPlan();
+  const key=adminWishDetailUserKey;
+  const month=document.getElementById("adminMonth")?.value||nowMonth();
+  if(!key || !getRec(key,month).submitted){
+    alert("Bitte zuerst einen abgegebenen Dienstwunschplan in der Einzelansicht öffnen.");
+    return;
+  }
+  dutyWishPrintDocument("Dienstwunschplan – "+(window.USERS[key]?.name||key)+" – "+month,adminWishOriginalTable(key,month),true);
 }
 function printSelectedWishPlan(){
   const key=document.getElementById("printWishUser")?.value;
