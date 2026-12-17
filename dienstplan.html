@@ -3785,13 +3785,9 @@ function refreshDutyWishPrintOptions(){
   if(users.some(([key])=>key===old))select.value=old;
 }
 function adminWishOriginalTable(userKey,month){
-  const info=window.USERS[userKey]||{};
-  return `<section class="compact-team-print single-employee-print">
-    <h2>${esc(info.name||userKey)} <span class="month-label">· Team: ${esc(info.team||"–")} · ${esc(month)}</span></h2>
-    <p class="print-note">Originale Monatsansicht des abgegebenen Dienstwunschplans</p>
-    ${tableFor([[userKey,info]],month,"adminApproved")}
-    <div style="font-size:8px;margin-top:8mm">Unterschrift Mitarbeiter: ____________________________ &nbsp;&nbsp; Prüfung: ____________________________</div>
-  </section>`;
+  // Einzelpläne verwenden dasselbe kompakte Monatslayout wie die Teamübersicht.
+  // Es wird nur eine Mitarbeiterzeile ausgegeben; die Team-Druckansicht bleibt unverändert.
+  return dutyWishPrintTable(userKey,month);
 }
 let adminWishDetailUserKey=null;
 function showAdminWishDetail(userKey){
