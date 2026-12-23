@@ -2768,6 +2768,21 @@ const SUPABASE_URL =
 const SUPABASE_PUBLISHABLE_KEY =
   "sb_publishable_SQKuCSBTQK0uE6d2nfM5hg_UEeo8x2z";
 
+/*
+ * Supabase kann den Recovery-Hash bereits beim Erstellen des Clients
+ * aus der URL entfernen. Deshalb den Callback VOR createClient sichern.
+ */
+const INITIAL_PASSWORD_RECOVERY_CALLBACK = (() => {
+  const hashParams = new URLSearchParams(
+    window.location.hash.replace(/^#/, "")
+  );
+  const queryParams = new URLSearchParams(window.location.search);
+  return (
+    hashParams.get("type") === "recovery" ||
+    queryParams.get("type") === "recovery"
+  );
+})();
+
 let supabaseClient = null;
 
 try {
@@ -7503,11 +7518,7 @@ async function startApplication() {
    * Diese Abmeldung darf beim Recovery-Callback NICHT ausgeführt werden,
    * sonst wird die Recovery-Sitzung vor updateUser() zerstört.
    */
-  const recoveryHash = new URLSearchParams(
-    window.location.hash.replace(/^#/, "")
-  );
-
-  if (recoveryHash.get("type") === "recovery") {
+  if (INITIAL_PASSWORD_RECOVERY_CALLBACK) {
     showPasswordRecoveryForm();
     return;
   }
