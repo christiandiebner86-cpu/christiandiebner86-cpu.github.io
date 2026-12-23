@@ -7497,6 +7497,23 @@ async function startApplication() {
 
 
   /*
+   * PASSWORT-RECOVERY:
+   * Der Recovery-Link liefert eine kurzlebige Sitzung im URL-Hash.
+   * Der normale Portalstart meldet alte Sitzungen aus Sicherheitsgründen ab.
+   * Diese Abmeldung darf beim Recovery-Callback NICHT ausgeführt werden,
+   * sonst wird die Recovery-Sitzung vor updateUser() zerstört.
+   */
+  const recoveryHash = new URLSearchParams(
+    window.location.hash.replace(/^#/, "")
+  );
+
+  if (recoveryHash.get("type") === "recovery") {
+    showPasswordRecoveryForm();
+    return;
+  }
+
+
+  /*
    * LOGIN-ÜBERGABE ZUM DIENSTWUNSCHPLAN:
    * Android/PWA kann beim Seitenwechsel kurz erneut die Startseite öffnen.
    * In diesem Fall darf die gerade aufgebaute Supabase-Session nicht
